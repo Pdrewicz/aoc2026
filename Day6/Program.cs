@@ -12,9 +12,9 @@ void part1()
     Part1 p1 = new  Part1();
     p1.Read(filePath);
     p1.Calculate();
-    p1.Render();
     p1.WriteToFile(filePath+"-out");
-    
+    Console.WriteLine(p1.getSize());
+
 }
 
 
@@ -144,12 +144,88 @@ class Part1
             }
         }
     }
+
+
+
+    void CalcInsides()
+    {
+        while (connections.Count > 0)
+        {
+            bool progress = false;
+
+            foreach (var connection in connections.ToList())
+            {
+                var placedPositions = new List<(int x, int y)>();
+
+                foreach (var child in connection.Value)
+                {
+                    if (map.TryGetPosition(child, out var pos))
+                    {
+                        placedPositions.Add(pos);
+                    }
+                }
+
+                if (placedPositions.Count < 2)
+                    continue;
+
+                (int x, int y)? resolvedPos = null;
+
+                for (int i = 0; i < placedPositions.Count && resolvedPos == null; i++)
+                {
+                    for (int j = i + 1; j < placedPositions.Count; j++)
+                    {
+                        var p1 = placedPositions[i];
+                        var p2 = placedPositions[j];
+
+                        if (Math.Abs(p1.x - p2.x) == 2 && p1.y == p2.y)
+                        {
+                            resolvedPos = ((p1.x + p2.x) / 2, p1.y);
+                            break;
+                        }
+                        if (Math.Abs(p1.y - p2.y) == 2 && p1.x == p2.x)
+                        {
+                            resolvedPos = (p1.x, (p1.y + p2.y) / 2);
+                            break;
+                        }
+
+                        if (Math.Abs(p1.x - p2.x) == 1 && Math.Abs(p1.y - p2.y) == 1)
+                        {
+                            var candidate1 = (p1.x, p2.y);
+                            var candidate2 = (p2.x, p1.y);
+
+                            if (!map.TryGetObjectAt(candidate1, out _))
+                            {
+                                resolvedPos = candidate1;
+                                break;
+                            }
+                            if (!map.TryGetObjectAt(candidate2, out _))
+                            {
+                                resolvedPos = candidate2;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (resolvedPos.HasValue)
+                {
+                    map.Set(connection.Key, resolvedPos.Value);
+                    connections.Remove(connection.Key);
+                    progress = true;
+                }
+            }
+
+            if (!progress)
+                break;
+        }
+    }
     
     
 
     public void Calculate()
     {
         CalcFrame();
+        CalcInsides();
     }
 
     public void Print()
@@ -167,6 +243,10 @@ class Part1
     public void WriteToFile(string filePath)
     {
         map.WriteToFile(filePath);
+    }
+    public (int x, int y) getSize()
+    {
+        return map.getSize();
     }
 }
 
@@ -244,5 +324,13 @@ public class SpatialMap
             }
             writer.WriteLine();
         }
+    }
+
+
+    public (int x, int y) getSize()
+    {
+        int maxX = posToId.Keys.Max(p => p.x);
+        int maxY = posToId.Keys.Max(p => p.y);
+        return (maxX, maxY);
     }
 }
